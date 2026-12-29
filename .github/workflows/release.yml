@@ -1,0 +1,24 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package deye_cloud.zip
+        run: |
+          cd custom_components/deye_cloud
+          zip -r ../../deye_cloud.zip . -x "*__pycache__*" "*.pyc"
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: deye_cloud.zip
+          generate_release_notes: true

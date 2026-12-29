@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+*.har
+.venv/
+.pytest_cache/
+deye_export/

@@ -1,0 +1,274 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Deye Cloud Inverter",
+        "description": "Enter your DeyeCloud email and password. The integration automatically hashes your password (SHA-256), detects your data center, and discovers stations and parallel inverters.",
+        "data": {
+          "email": "DeyeCloud Email / Username",
+          "password": "Password",
+          "data_center": "Data Center"
+        }
+      },
+      "select_org": {
+        "title": "Select Organization / Account Scope",
+        "description": "Found {count} organization(s). Choose Personal Account (default) or an organization containing your stations.",
+        "data": {
+          "org_id": "Account Scope"
+        }
+      },
+      "select_stations": {
+        "title": "Select Deye Stations",
+        "description": "Found {count} station(s) in {org_name}. Select one or more stations to monitor; you can add more later via Add station.",
+        "data": {
+          "stations": "Stations"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Deye Cloud Account",
+        "description": "Update the password or data center for {email} without losing existing entities or history.",
+        "data": {
+          "password": "Password",
+          "data_center": "Data Center"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Authentication failed. Please check your email and password",
+      "cannot_connect": "Cannot connect to DeyeCloud server",
+      "no_stations": "No stations found in the selected scope",
+      "select_at_least_one": "Please select at least one station",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "This DeyeCloud account is already configured",
+      "reconfigure_successful": "Configuration updated successfully",
+      "reauth_successful": "Re-authentication successful"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Deye Cloud Polling Options",
+        "description": "Adjust how often data is polled from DeyeCloud (default 60 seconds).",
+        "data": {
+          "scan_interval": "Update interval (seconds)"
+        }
+      }
+    }
+  },
+  "selector": {
+    "data_center": {
+      "options": {
+        "auto": "Auto-detect",
+        "eu": "Europe / Asia-Pacific (EU)",
+        "us": "Americas (US)",
+        "in": "India (IN)"
+      }
+    }
+  },
+  "config_subentries": {
+    "station": {
+      "entry_type": "Station",
+      "initiate_flow": {
+        "user": "Add station"
+      },
+      "step": {
+        "user": {
+          "title": "Add Deye Station",
+          "description": "Found {count} unconfigured station(s). Select a station to monitor both station totals and all inverters inside.",
+          "data": {
+            "station_id": "Station",
+            "station_name": "Display name in HA (optional)"
+          }
+        }
+      },
+      "error": {
+        "cannot_connect": "Cannot connect to DeyeCloud server"
+      },
+      "abort": {
+        "already_configured": "This station is already configured in Home Assistant",
+        "invalid_auth": "Account login failed. Use Reconfigure to update your password.",
+        "cannot_connect": "Cannot connect to DeyeCloud server",
+        "no_available_stations": "All stations in this account are already configured"
+      }
+    }
+  },
+  "services": {
+    "export_history": {
+      "name": "Export history",
+      "description": "Exports historical telemetry to CSV with a JSON metadata sidecar in the deye_export folder of your Home Assistant config directory. Station devices export 5-min data (up to 31 days); inverter devices export 3-min data with 131 fields (up to 7 days).",
+      "fields": {
+        "device_id": {
+          "name": "Deye Station or Inverter",
+          "description": "Target Deye station or inverter device."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "First day. Empty: 6 days before end date."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "Last day, inclusive. Empty: today."
+        },
+        "include_data": {
+          "name": "Return rows",
+          "description": "Include all exported rows directly in the service response."
+        }
+      }
+    },
+    "set_tou_schedule": {
+      "name": "Set TOU schedule atomically",
+      "description": "Reads the live TOU schedule from the inverter and writes updated slots (1-6) in one command. For parallel systems, target the Master (M1) inverter.",
+      "fields": {
+        "device_id": {
+          "name": "Deye Inverter",
+          "description": "Target inverter (Master M1 for parallel setups)."
+        },
+        "enabled": {
+          "name": "Enable TOU",
+          "description": "Turn Time-of-Use schedule on or off (leave unset to keep current)."
+        },
+        "slots": {
+          "name": "TOU slots",
+          "description": "List of slot objects: slot (1-6), time (HH:MM), power_w, soc_pct, voltage_v, grid_charge, gen_charge."
+        }
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "reread_settings": {
+        "name": "Đọc lại cài đặt"
+      }
+    },
+    "select": {
+      "work_mode": {
+        "name": "Chế độ làm việc",
+        "state": {
+          "selling_first": "Ưu tiên bán điện",
+          "zero_export_to_load": "Bám tải ngõ UPS",
+          "zero_export_to_ct": "Bám tải theo CT ngoài"
+        }
+      },
+      "energy_pattern": {
+        "name": "Ưu tiên năng lượng",
+        "state": {
+          "battery_first": "Ưu tiên sạc pin",
+          "load_first": "Ưu tiên cấp tải"
+        }
+      }
+    },
+    "switch": {
+      "grid_charge_enable": {
+        "name": "Cho phép sạc pin từ lưới"
+      },
+      "solar_sell": {
+        "name": "Cho phép bán điện mặt trời"
+      },
+      "tou_enabled": {
+        "name": "Bật lịch theo giờ (TOU)"
+      },
+      "tou_slot_1_grid_charge": {
+        "name": "TOU khung 1 - Sạc lưới"
+      },
+      "tou_slot_2_grid_charge": {
+        "name": "TOU khung 2 - Sạc lưới"
+      },
+      "tou_slot_3_grid_charge": {
+        "name": "TOU khung 3 - Sạc lưới"
+      },
+      "tou_slot_4_grid_charge": {
+        "name": "TOU khung 4 - Sạc lưới"
+      },
+      "tou_slot_5_grid_charge": {
+        "name": "TOU khung 5 - Sạc lưới"
+      },
+      "tou_slot_6_grid_charge": {
+        "name": "TOU khung 6 - Sạc lưới"
+      }
+    },
+    "number": {
+      "max_charge_current": {
+        "name": "Dòng sạc pin tối đa"
+      },
+      "max_discharge_current": {
+        "name": "Dòng xả pin tối đa"
+      },
+      "grid_charge_current": {
+        "name": "Dòng sạc pin từ lưới"
+      },
+      "grid_charge_start_soc": {
+        "name": "SOC bắt đầu sạc từ lưới"
+      },
+      "battery_low_soc": {
+        "name": "SOC cảnh báo pin yếu"
+      },
+      "battery_restart_soc": {
+        "name": "SOC khởi động lại pin"
+      },
+      "battery_shutdown_soc": {
+        "name": "SOC ngắt bảo vệ pin"
+      },
+      "zero_export_power": {
+        "name": "Công suất bám tải lưới"
+      },
+      "tou_slot_1_soc": {
+        "name": "TOU khung 1 - SOC"
+      },
+      "tou_slot_2_soc": {
+        "name": "TOU khung 2 - SOC"
+      },
+      "tou_slot_3_soc": {
+        "name": "TOU khung 3 - SOC"
+      },
+      "tou_slot_4_soc": {
+        "name": "TOU khung 4 - SOC"
+      },
+      "tou_slot_5_soc": {
+        "name": "TOU khung 5 - SOC"
+      },
+      "tou_slot_6_soc": {
+        "name": "TOU khung 6 - SOC"
+      },
+      "tou_slot_1_power": {
+        "name": "TOU khung 1 - Công suất"
+      },
+      "tou_slot_2_power": {
+        "name": "TOU khung 2 - Công suất"
+      },
+      "tou_slot_3_power": {
+        "name": "TOU khung 3 - Công suất"
+      },
+      "tou_slot_4_power": {
+        "name": "TOU khung 4 - Công suất"
+      },
+      "tou_slot_5_power": {
+        "name": "TOU khung 5 - Công suất"
+      },
+      "tou_slot_6_power": {
+        "name": "TOU khung 6 - Công suất"
+      }
+    },
+    "text": {
+      "tou_slot_1_time": {
+        "name": "TOU khung 1 - Giờ bắt đầu"
+      },
+      "tou_slot_2_time": {
+        "name": "TOU khung 2 - Giờ bắt đầu"
+      },
+      "tou_slot_3_time": {
+        "name": "TOU khung 3 - Giờ bắt đầu"
+      },
+      "tou_slot_4_time": {
+        "name": "TOU khung 4 - Giờ bắt đầu"
+      },
+      "tou_slot_5_time": {
+        "name": "TOU khung 5 - Giờ bắt đầu"
+      },
+      "tou_slot_6_time": {
+        "name": "TOU khung 6 - Giờ bắt đầu"
+      }
+    }
+  }
+}
