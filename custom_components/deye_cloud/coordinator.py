@@ -12,7 +12,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import DeyeCloudApi, DeyeCloudApiError, DeyeCloudAuthError
-from .const import DEFAULT_SCAN_INTERVAL
+from .const import CONF_EMAIL, DEFAULT_SCAN_INTERVAL
 
 if TYPE_CHECKING:
     from .settings import DeyeSettingsCoordinator
@@ -48,6 +48,8 @@ class DeyeStationCoordinator(DataUpdateCoordinator[StationSnapshot]):
         self.api = api
         self.station_id = int(station_id)
         self.station_name = station_name
+        self.account_email = str(entry.data.get(CONF_EMAIL, "")).strip()
+        self.station_device_id: str | None = None
         self.inverters_meta: dict[int, dict[str, Any]] = {}
         # Bản đồ device_id -> DeyeSettingsCoordinator (khởi tạo sau khi có danh sách máy)
         self.settings_coordinators: dict[int, DeyeSettingsCoordinator] = {}

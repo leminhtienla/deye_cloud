@@ -33,6 +33,7 @@ from .const import (
     BATTERY_READ_KEYS,
     BATTERY_WRITE_KEYS,
     CODE_READ_BATTERY,
+    CONF_EMAIL,
     CODE_READ_TOU,
     CODE_READ_WORK_MODE,
     CODE_WRITE_BATTERY,
@@ -146,10 +147,14 @@ class DeyeSettingsCoordinator(DataUpdateCoordinator[dict[str, dict[str, str]]]):
         station_id: int,
         station_name: str,
         inverter_meta: dict[str, Any],
+        *,
+        station_device_id: str | None = None,
     ) -> None:
         self.api = api
         self.station_id = int(station_id)
         self.station_name = station_name
+        self.account_email = str(entry.data.get(CONF_EMAIL, "")).strip()
+        self.station_device_id = station_device_id
         self.meta = dict(inverter_meta)
         self.device_id = int(inverter_meta["device_id"])
         self.device_sn = str(inverter_meta["device_sn"])
@@ -386,7 +391,11 @@ class DeyeSettingEntity(CoordinatorEntity[DeyeSettingsCoordinator]):
         self._attr_translation_key = key
         self._attr_unique_id = f"inverter_{coordinator.device_id}_{key}"
         self._attr_device_info = inverter_device_info(
-            coordinator.station_id, coordinator.station_name, coordinator.meta
+            coordinator.station_id,
+            coordinator.station_name,
+            coordinator.meta,
+            account_email=coordinator.account_email,
+            via_device_id=coordinator.station_device_id,
         )
 
     async def async_added_to_hass(self) -> None:

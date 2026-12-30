@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+import math
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -48,9 +49,10 @@ def _to_float(val: Any) -> float | None:
     if val in (None, "", "-", "null"):
         return None
     try:
-        return float(val)
+        num = float(val)
     except (TypeError, ValueError):
         return None
+    return num if math.isfinite(num) else None
 
 
 def _to_str(val: Any) -> str | None:
@@ -112,25 +114,35 @@ def _mapped_str(val: Any, mapping: dict[str, str]) -> str | None:
     return mapping.get(raw, raw)
 
 
-def format_inverter_device_name(station_name: str, meta: dict[str, Any]) -> str:
-    """Đặt tên thiết bị biến tần rõ ràng (vd 'Deye Beta M1 2500000001')."""
+def format_inverter_device_name(
+    station_name: str, meta: dict[str, Any], account_email: str = ""
+) -> str:
+    """Đặt tên thiết bị biến tần rõ ràng kèm mã máy và chủ tài khoản."""
     custom = _to_str(meta.get("device_name"))
-    if custom:
-        return custom
     sn = _to_str(meta.get("device_sn")) or str(meta.get("device_id", ""))
     role = _to_str(meta.get("parallel_role"))
-    if role:
-        return f"Deye {station_name} {role} {sn}"
-    return f"Deye {station_name} {sn}"
+    if custom:
+        base = custom if sn in custom else f"{custom} ({sn})"
+    elif role:
+        base = f"Deye {station_name} {role} {sn}"
+    else:
+        base = f"Deye {station_name} {sn}"
+    owner = _to_str(account_email)
+    return f"{base} · {owner}" if owner and owner not in base else base
 
 
-def station_device_info(station_id: int, station_name: str) -> DeviceInfo:
+def station_device_info(
+    station_id: int, station_name: str, account_email: str = ""
+) -> DeviceInfo:
     """DeviceInfo cho thiết bị cấp trạm (tổng hợp mọi biến tần song song)."""
+    owner = _to_str(account_email)
+    name = f"Deye {station_name} · {owner} ({station_id})" if owner else f"Deye {station_name} ({station_id})"
     return DeviceInfo(
         identifiers={(DOMAIN, f"station_{station_id}")},
-        name=f"Deye {station_name}",
+        name=name,
         manufacturer="Deye",
         model="DeyeCloud Station",
+        serial_number=str(station_id),
     )
 
 
@@ -139,6 +151,8 @@ def inverter_device_info(
     station_name: str,
     meta: dict[str, Any],
     raw: dict[str, Any] | None = None,
+    account_email: str = "",
+    via_device_id: str | None = None,
 ) -> DeviceInfo:
     """DeviceInfo cho từng biến tần vật lý."""
     raw = raw or {}
@@ -152,16 +166,18 @@ def inverter_device_info(
     )
     sw = _to_str(raw.get("MAIN")) or _to_str(meta.get("firmware_main"))
     hw = _to_str(raw.get("HMI")) or _to_str(meta.get("firmware_hmi"))
-    return DeviceInfo(
-        identifiers={(DOMAIN, f"inverter_{dev_id}")},
-        via_device=(DOMAIN, f"station_{station_id}"),
-        name=format_inverter_device_name(station_name, meta),
-        manufacturer=_to_str(raw.get("INV_MAN")) or "Deye",
-        model=model,
-        serial_number=sn,
-        sw_version=sw,
-        hw_version=hw,
-    )
+    kwargs: dict[str, Any] = {
+        "identifiers": {(DOMAIN, f"inverter_{dev_id}")},
+        "name": format_inverter_device_name(station_name, meta, account_email),
+        "manufacturer": _to_str(raw.get("INV_MAN")) or "Deye",
+        "model": model,
+        "serial_number": sn,
+        "sw_version": sw,
+        "hw_version": hw,
+    }
+    if via_device_id:
+        kwargs["via_device_id"] = via_device_id
+    return DeviceInfo(**kwargs)
 
 
 _W = UnitOfPower.WATT
@@ -776,6 +792,7 @@ class DeyeStationSensor(CoordinatorEntity[DeyeStationCoordinator], SensorEntity)
     """Cảm biến tổng hợp cấp trạm DeyeCloud."""
 
     _attr_has_entity_name = True
+    _unrecorded_attributes = frozenset({"chu_so_huu", "tai_khoan_deye", "ma_tram", "ten_tram"})
     entity_description: DeyeStationSensorDescription
 
     def __init__(
@@ -787,7 +804,9 @@ class DeyeStationSensor(CoordinatorEntity[DeyeStationCoordinator], SensorEntity)
         self.entity_description = description
         self._attr_unique_id = f"station_{coordinator.station_id}_{description.key}"
         self._attr_device_info = station_device_info(
-            coordinator.station_id, coordinator.station_name
+            coordinator.station_id,
+            coordinator.station_name,
+            coordinator.account_email,
         )
 
     @property
@@ -797,11 +816,23 @@ class DeyeStationSensor(CoordinatorEntity[DeyeStationCoordinator], SensorEntity)
             return None
         return self.entity_description.value_fn(snapshot)
 
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attrs: dict[str, Any] = {
+            "ma_tram": str(self.coordinator.station_id),
+            "ten_tram": self.coordinator.station_name,
+        }
+        if self.coordinator.account_email:
+            attrs["chu_so_huu"] = self.coordinator.account_email
+            attrs["tai_khoan_deye"] = self.coordinator.account_email
+        return attrs
+
 
 class DeyeInverterSensor(CoordinatorEntity[DeyeStationCoordinator], SensorEntity):
     """Cảm biến đọc từ originalData của 1 biến tần Deye."""
 
     _attr_has_entity_name = True
+    _unrecorded_attributes = frozenset({"chu_so_huu", "tai_khoan_deye", "ma_tram", "ten_tram", "ma_may"})
     entity_description: DeyeInverterSensorDescription
 
     def __init__(
@@ -822,8 +853,14 @@ class DeyeInverterSensor(CoordinatorEntity[DeyeStationCoordinator], SensorEntity
             or {"device_id": self._device_id}
         )
         raw = snapshot.inverters_data.get(self._device_id) if snapshot else {}
+        self._device_sn = _to_str(meta.get("device_sn")) or _to_str(raw.get("SN1")) or str(self._device_id)
         self._attr_device_info = inverter_device_info(
-            coordinator.station_id, coordinator.station_name, meta, raw
+            coordinator.station_id,
+            coordinator.station_name,
+            meta,
+            raw,
+            coordinator.account_email,
+            via_device_id=coordinator.station_device_id,
         )
 
     @property
@@ -845,3 +882,15 @@ class DeyeInverterSensor(CoordinatorEntity[DeyeStationCoordinator], SensorEntity
             return None
         meta = snapshot.inverters_meta.get(self._device_id) or {}
         return self.entity_description.value_fn(raw, meta)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attrs: dict[str, Any] = {
+            "ma_may": self._device_sn,
+            "ma_tram": str(self.coordinator.station_id),
+            "ten_tram": self.coordinator.station_name,
+        }
+        if self.coordinator.account_email:
+            attrs["chu_so_huu"] = self.coordinator.account_email
+            attrs["tai_khoan_deye"] = self.coordinator.account_email
+        return attrs

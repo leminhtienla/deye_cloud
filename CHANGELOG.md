@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.1 (2026-12-30)
+
+### Sửa lỗi & cải tiến
+- Lọc giá trị `NaN`/`Inf` trong `_to_float` ở `sensor.py` để tránh lỗi ghi nhận trạng thái cảm biến số trên Home Assistant.
+- Chuyển liên kết thiết bị biến tần sang `via_device_id` (tương thích `DeviceInfo` dạng dataclass trên Home Assistant 2026.x, bỏ cảnh báo `via_device` cũ).
+- Đồng bộ thông tin tài khoản/trạm khi khởi tạo `DeyeSettingsCoordinator` và cập nhật phiên bản `0.1.1`.
+
 ## v0.1.0 (2026-12-29)
 
 ### Tính năng mới

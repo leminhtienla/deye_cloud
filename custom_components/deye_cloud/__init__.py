@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
@@ -27,6 +27,7 @@ from .const import (
     SUBENTRY_TYPE_STATION,
 )
 from .coordinator import DeyeStationCoordinator
+from .sensor import station_device_info
 from .services import async_setup_services
 from .settings import DeyeSettingsCoordinator
 
@@ -88,11 +89,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
         await coord.async_config_entry_first_refresh()
 
+        station_info = station_device_info(
+            station_id, station_name, coord.account_email
+        )
+        station_device = dr.async_get(hass).async_get_or_create(
+            config_entry_id=entry.entry_id,
+            config_subentry_id=subentry.subentry_id,
+            identifiers=station_info.identifiers,
+            name=station_info.name,
+            manufacturer=station_info.manufacturer,
+            model=station_info.model,
+            serial_number=station_info.serial_number,
+        )
+        coord.station_device_id = station_device.id
+
         # Tạo settings coordinator cho từng biến tần (chỉ poll khi có entity bật)
         for dev_id, meta in coord.inverters_meta.items():
             if meta.get("gateway_id") and meta.get("gateway_sn") and meta.get("product_id"):
                 coord.settings_coordinators[dev_id] = DeyeSettingsCoordinator(
-                    hass, entry, api, station_id, station_name, meta
+                    hass,
+                    entry,
+                    api,
+                    station_id,
+                    station_name,
+                    meta,
+                    station_device_id=coord.station_device_id,
                 )
 
         coordinators[subentry.subentry_id] = coord
